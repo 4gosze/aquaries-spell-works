@@ -1,0 +1,30 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+	<head>
+		<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+				<title>ASW</title>
+				<style>
+					body{margin:0;padding:24px;background:#0b0b12;color:#fff;font-family:system-ui,sans-serif}
+					h1{font-size:20px}
+					.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+					.card{border:1px solid #333;border-radius:12px;padding:16px;text-align:center;cursor:pointer;background:#14141f}
+					.dot{width:48px;height:48px;border-radius:50%;margin:0 auto 8px}
+				</style>
+	</head>
+	<body>
+		<h1>Aquaries Spell Works</h1>
+		<p>Pilih sticker potion:</p>
+		<div class="grid" id="grid"></div>
+		<script src="potions.js"></script>
+		<script>
+			POTIONS.forEach(p => {
+			const d = document.createElement('div');
+			d.className = 'card';
+			d.innerHTML = `<div class="dot" style="background:${p.color}"></div><b>${p.name}</b>`;
+			d.onclick = () => location.href = 'ar.html?potion=' + p.id;
+			document.getElementById('grid').appendChild(d);
+			});
+		</script>
+	</body>
+</html>
