@@ -26,7 +26,9 @@ function setStatus(text, color) {
 function sendUnity(method, value) {
   if (window.aswUnity) {
     window.aswUnity.SendMessage("ARBridge", method, value);
+    return true;
   }
+  return false;
 }
 
 function showHud(index) {
@@ -64,15 +66,17 @@ AFRAME.registerComponent("asw-target", {
     this.scl = new THREE.Vector3();
     this.found = false;
     this.lastFov = 0;
+    this.unityShown = false;
 
     this.el.addEventListener("targetFound", function () {
       this.found = true;
+      this.unityShown = false;
       showHud(this.data.index);
-      sendUnity("SetVisible", "1");
     }.bind(this));
 
     this.el.addEventListener("targetLost", function () {
       this.found = false;
+      this.unityShown = false;
       hideHud();
       sendUnity("SetVisible", "0");
     }.bind(this));
@@ -95,8 +99,13 @@ AFRAME.registerComponent("asw-target", {
     y = Math.max(8, Math.min(y - hud.offsetHeight / 2, window.innerHeight - hud.offsetHeight - 8));
     hud.style.transform = "translate(" + x + "px, " + y + "px)";
 
-    // Kirim pose ke Unity (kalau Unity sudah termuat)
+    // Kirim ke Unity (kalau Unity sudah termuat)
     if (!window.aswUnity) return;
+
+    // Kirim perintah "tampilkan" sampai Unity benar-benar menerimanya
+    if (!this.unityShown) {
+      this.unityShown = sendUnity("SetVisible", "1");
+    }
 
     var fov = 2 * Math.atan(1 / cam.projectionMatrix.elements[5]) * 180 / Math.PI;
     if (Math.abs(fov - this.lastFov) > 0.01) {
