@@ -130,17 +130,25 @@ AFRAME.registerComponent("asw-target", {
       this.lastFov = fov;
     }
 
+    // Ambil pose, lalu ubah satuan: piksel gambar -> lebar sticker
     this.el.object3D.matrixWorld.decompose(this.pos, this.quat, this.scl);
+    var s = this.scl.x;
+    if (!(s > 0)) return;
+
+    var px = this.pos.x / s;
+    var py = this.pos.y / s;
+    var pz = this.pos.z / s;
+
     var f = function (n) { return n.toFixed(5); };
     sendUnity("SetPose", [
-      this.pos.x, this.pos.y, this.pos.z,
+      px, py, pz,
       this.quat.x, this.quat.y, this.quat.z, this.quat.w
     ].map(f).join(","));
 
-    // Mode tes 2: tampilkan angka pose
+    // Mode tes 2: tampilkan angka pose (sudah dalam lebar sticker)
     if (DEBUG === "2") {
-      setDebug("pos x=" + this.pos.x.toFixed(2) + " y=" + this.pos.y.toFixed(2) +
-               " z=" + this.pos.z.toFixed(2) + " | fov=" + fov.toFixed(1));
+      setDebug("pos x=" + px.toFixed(2) + " y=" + py.toFixed(2) +
+               " z=" + pz.toFixed(2) + " | fov=" + fov.toFixed(1));
     }
   }
 });
