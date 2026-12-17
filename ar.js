@@ -1,6 +1,7 @@
 // ================= PENGATURAN UNITY =================
 var UNITY_FOLDER = "unity/";
 var UNITY_NAME = "aquaries-spell-works";
+var VERSI = "v5";
 // ====================================================
 
 var params = new URLSearchParams(location.search);
@@ -71,6 +72,16 @@ function hideHud() {
   getHint().style.display = "block";
 }
 
+// Ambil lebar sticker (piksel) dari data MindAR, sebagai cadangan
+function getMarkerWidth(sceneEl, index) {
+  try {
+    var sys = sceneEl.systems["mindar-image-system"];
+    var md = sys && sys.controller && sys.controller.markerDimensions;
+    if (md && md[index] && md[index][0] > 0) return md[index][0];
+  } catch (e) {}
+  return 0;
+}
+
 // ================= KOMPONEN TRACKING =================
 AFRAME.registerComponent("asw-target", {
   schema: { index: { type: "int" } },
@@ -133,6 +144,11 @@ AFRAME.registerComponent("asw-target", {
     // Ambil pose, lalu ubah satuan: piksel gambar -> lebar sticker
     this.el.object3D.matrixWorld.decompose(this.pos, this.quat, this.scl);
     var s = this.scl.x;
+    var sumber = "matrix";
+    if (!(s > 2)) {
+      var w = getMarkerWidth(this.el.sceneEl, this.data.index);
+      if (w > 0) { s = w; sumber = "mindar"; }
+    }
     if (!(s > 0)) return;
 
     var px = this.pos.x / s;
@@ -145,10 +161,11 @@ AFRAME.registerComponent("asw-target", {
       this.quat.x, this.quat.y, this.quat.z, this.quat.w
     ].map(f).join(","));
 
-    // Mode tes 2: tampilkan angka pose (sudah dalam lebar sticker)
+    // Mode tes 2: tampilkan angka pose
     if (DEBUG === "2") {
-      setDebug("pos x=" + px.toFixed(2) + " y=" + py.toFixed(2) +
-               " z=" + pz.toFixed(2) + " | fov=" + fov.toFixed(1));
+      setDebug(VERSI + " | pos x=" + px.toFixed(2) + " y=" + py.toFixed(2) +
+               " z=" + pz.toFixed(2) + " | scl=" + this.scl.x.toFixed(2) +
+               " (" + sumber + ", s=" + s.toFixed(1) + ")");
     }
   }
 });
@@ -156,13 +173,13 @@ AFRAME.registerComponent("asw-target", {
 // ================= MUAT UNITY =================
 function loadUnity() {
   var canvas = document.getElementById("unity-canvas");
-  setStatus("Unity: mencari file...");
+  setStatus("Unity: mencari file... " + VERSI);
 
   var s = document.createElement("script");
   s.src = UNITY_FOLDER + UNITY_NAME + ".loader.js";
 
   s.onload = function () {
-    setStatus("Unity: memuat 0%");
+    setStatus("Unity: memuat 0% " + VERSI);
 
     createUnityInstance(canvas, {
       dataUrl: UNITY_FOLDER + UNITY_NAME + ".data",
@@ -174,10 +191,10 @@ function loadUnity() {
       devicePixelRatio: 1,
       webglContextAttributes: { alpha: true, premultipliedAlpha: true }
     }, function (progress) {
-      setStatus("Unity: memuat " + Math.round(progress * 100) + "%");
+      setStatus("Unity: memuat " + Math.round(progress * 100) + "% " + VERSI);
     }).then(function (u) {
       window.aswUnity = u;
-      setStatus("Unity: siap", "#6ee7b7");
+      setStatus("Unity: siap " + VERSI, "#6ee7b7");
       var p = POTIONS.find(function (x) { return x.id === selectedId; });
       if (p) u.SendMessage("ARBridge", "SetColor", p.color);
 
