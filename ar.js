@@ -1,17 +1,21 @@
-// ================= PENGATURAN UNITY =================
+// ================= PENGATURAN =================
+var USE_UNITY = false;            // true = nyalakan lagi layer Unity (objek 3D)
 var UNITY_FOLDER = "unity/";
 var UNITY_NAME = "aquaries-spell-works";
-var VERSI = "v5";
-// ====================================================
+var VERSI = "v6";
 
-var params = new URLSearchParams(location.search);
-var selectedId = params.get("potion");
-var DEBUG = params.get("debug"); // "1" = orb dipaksa tampil, "2" = tampilkan angka pose
+var CARD_GAP = 0.15;      // jarak kartu dari tepi sticker (1 = selebar sticker)
+var CARD_REF_PX = 170;    // lebar sticker di layar saat kartu berukuran normal
+var CARD_MIN = 0.55;      // batas terkecil skala kartu
+var CARD_MAX = 1.3;       // batas terbesar skala kartu
+// ==============================================
+
+var selectedId = new URLSearchParams(location.search).get("potion");
 
 function getHud() { return document.getElementById("hud"); }
 function getHint() { return document.getElementById("hint"); }
 
-// ---------- Label status Unity (pojok kanan atas) ----------
+// ---------- Label status Unity (hanya dipakai kalau USE_UNITY = true) ----------
 var statusEl = null;
 function setStatus(text, color) {
   if (!statusEl) {
@@ -26,20 +30,6 @@ function setStatus(text, color) {
   statusEl.textContent = text;
 }
 
-// ---------- Label debug (pojok kiri bawah) ----------
-var dbgEl = null;
-function setDebug(text) {
-  if (!dbgEl) {
-    dbgEl = document.createElement("div");
-    dbgEl.style.cssText =
-      "position:fixed;bottom:50px;left:12px;z-index:30;padding:6px 10px;" +
-      "border-radius:8px;background:rgba(0,0,0,.7);color:#fde68a;" +
-      "font:12px system-ui,sans-serif;pointer-events:none;";
-    document.body.appendChild(dbgEl);
-  }
-  dbgEl.textContent = text;
-}
-
 function sendUnity(method, value) {
   if (window.aswUnity) {
     window.aswUnity.SendMessage("ARBridge", method, value);
@@ -48,31 +38,37 @@ function sendUnity(method, value) {
   return false;
 }
 
-function showHud(index) {
+// ---------- Isi kartu ----------
+function showCard(index) {
   var p = POTIONS.find(function (x) { return x.targetIndex === index; });
   if (!p) return;
 
   var hud = getHud();
-  hud.style.borderColor = p.color;
+  hud.style.setProperty("--c", p.color);
 
-  if (p.id !== selectedId) {
-    hud.innerHTML = "<h2>Sticker lain</h2><p>Ini " + p.name + ", bukan potion pilihanmu.</p>";
+  if (selectedId && p.id !== selectedId) {
+    hud.innerHTML =
+      '<h2>Sticker lain</h2>' +
+      '<p class="desc">Ini ' + p.name + ', bukan potion pilihanmu.</p>';
   } else {
-    var stats = Object.entries(p.stats).map(function (e) {
-      return "<p><b>" + e[0] + ":</b> " + e[1] + "</p>";
-    }).join("");
-    hud.innerHTML = "<h2>" + p.name + "</h2><p>" + p.desc + "</p>" + stats;
+    var icon = p.icon ? '<img src="' + p.icon + '" alt="" />' : (p.emoji || "\uD83E\uDDEA");
+    hud.innerHTML =
+      '<div class="frame">' + icon + '</div>' +
+      '<h2>' + p.name + '</h2>' +
+      '<p class="habitat">' + p.habitat + '</p>' +
+      '<p class="desc">' + p.desc + '</p>' +
+      '<div class="warn"><span class="skull">\u2620</span><span>' + p.warning + '</span></div>';
   }
   hud.style.display = "block";
   getHint().style.display = "none";
 }
 
-function hideHud() {
+function hideCard() {
   getHud().style.display = "none";
   getHint().style.display = "block";
 }
 
-// Ambil lebar sticker (piksel) dari data MindAR, sebagai cadangan
+// Ambil lebar sticker (piksel) dari data MindAR, sebagai cadangan untuk Unity
 function getMarkerWidth(sceneEl, index) {
   try {
     var sys = sceneEl.systems["mindar-image-system"];
@@ -92,45 +88,80 @@ AFRAME.registerComponent("asw-target", {
     this.quat = new THREE.Quaternion();
     this.scl = new THREE.Vector3();
     this.found = false;
+    this.first = true;
+    this.sx = 0; this.sy = 0; this.sk = 1;
     this.lastFov = 0;
     this.unityShown = false;
 
     this.el.addEventListener("targetFound", function () {
       this.found = true;
+      this.first = true;
       this.unityShown = false;
-      showHud(this.data.index);
+      showCard(this.data.index);
     }.bind(this));
 
     this.el.addEventListener("targetLost", function () {
       this.found = false;
       this.unityShown = false;
-      hideHud();
-      if (DEBUG !== "1") sendUnity("SetVisible", "0");
+      hideCard();
+      sendUnity("SetVisible", "0");
     }.bind(this));
   },
 
-  tick: function () {
-    if (!this.found) return;
+  // Titik di sumbu horizontal sticker (lx = 0 pusat, 0.5 tepi kanan) -> koordinat layar
+  edge: function (lx) {
+    this.v.set(lx, 0, 0);
+    this.el.object3D.localToWorld(this.v);
+    this.v.project(this.el.sceneEl.camera);
+    return {
+      x: (this.v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-this.v.y * 0.5 + 0.5) * window.innerHeight
+    };
+  },
 
+  placeCard: function () {
     var hud = getHud();
+    var W = hud.offsetWidth, H = hud.offsetHeight;
+    if (!W || !H) return;
+
+    var R = this.edge(0.5 + CARD_GAP);
+    var L = this.edge(-0.5 - CARD_GAP);
+
+    // Ukuran sticker di layar -> skala kartu
+    var stickerPx = Math.sqrt(Math.pow(R.x - L.x, 2) + Math.pow(R.y - L.y, 2)) / (1 + 2 * CARD_GAP);
+    var k = Math.max(CARD_MIN, Math.min(CARD_MAX, stickerPx / CARD_REF_PX));
+
+    // Kanan botol; pindah ke kiri kalau tidak muat di kanan
+    var side = "right";
+    if (R.x + W * k > window.innerWidth - 8 && L.x - W * k > 8) side = "left";
+
+    var anchor = (side === "right") ? R : L;
+    var x = (side === "right") ? anchor.x : anchor.x - W;
+    if (side === "right") x = Math.min(x, window.innerWidth - W * k - 8);
+
+    var yc = Math.max(H * k / 2 + 8, Math.min(anchor.y, window.innerHeight - H * k / 2 - 8));
+    var y = yc - H / 2;
+
+    // Haluskan gerakan supaya tidak bergetar
+    if (this.first) {
+      this.sx = x; this.sy = y; this.sk = k;
+      this.first = false;
+    } else {
+      var a = 0.35;
+      this.sx += (x - this.sx) * a;
+      this.sy += (y - this.sy) * a;
+      this.sk += (k - this.sk) * a;
+    }
+
+    hud.style.transformOrigin = (side === "right") ? "left center" : "right center";
+    hud.style.transform =
+      "translate(" + this.sx.toFixed(1) + "px," + this.sy.toFixed(1) + "px) scale(" + this.sk.toFixed(3) + ")";
+  },
+
+  sendPose: function () {
+    if (!window.aswUnity) return;
     var cam = this.el.sceneEl.camera;
 
-    // Posisi kartu HTML: 1.2 lebar sticker ke kanan
-    this.v.set(1.2, 0, 0);
-    this.el.object3D.localToWorld(this.v);
-    this.v.project(cam);
-
-    var x = (this.v.x * 0.5 + 0.5) * window.innerWidth;
-    var y = (-this.v.y * 0.5 + 0.5) * window.innerHeight;
-    x = Math.min(x, window.innerWidth - hud.offsetWidth - 8);
-    y = Math.max(8, Math.min(y - hud.offsetHeight / 2, window.innerHeight - hud.offsetHeight - 8));
-    hud.style.transform = "translate(" + x + "px, " + y + "px)";
-
-    // Mode tes 1: orb dipaksa tampil, tracking tidak dikirim ke Unity
-    if (DEBUG === "1") return;
-    if (!window.aswUnity) return;
-
-    // Kirim perintah "tampilkan" sampai Unity benar-benar menerimanya
     if (!this.unityShown) {
       this.unityShown = sendUnity("SetVisible", "1");
     }
@@ -141,36 +172,30 @@ AFRAME.registerComponent("asw-target", {
       this.lastFov = fov;
     }
 
-    // Ambil pose, lalu ubah satuan: piksel gambar -> lebar sticker
+    // Ubah satuan: piksel gambar -> lebar sticker
     this.el.object3D.matrixWorld.decompose(this.pos, this.quat, this.scl);
     var s = this.scl.x;
-    var sumber = "matrix";
     if (!(s > 2)) {
       var w = getMarkerWidth(this.el.sceneEl, this.data.index);
-      if (w > 0) { s = w; sumber = "mindar"; }
+      if (w > 0) s = w;
     }
     if (!(s > 0)) return;
 
-    var px = this.pos.x / s;
-    var py = this.pos.y / s;
-    var pz = this.pos.z / s;
-
     var f = function (n) { return n.toFixed(5); };
     sendUnity("SetPose", [
-      px, py, pz,
+      this.pos.x / s, this.pos.y / s, this.pos.z / s,
       this.quat.x, this.quat.y, this.quat.z, this.quat.w
     ].map(f).join(","));
+  },
 
-    // Mode tes 2: tampilkan angka pose
-    if (DEBUG === "2") {
-      setDebug(VERSI + " | pos x=" + px.toFixed(2) + " y=" + py.toFixed(2) +
-               " z=" + pz.toFixed(2) + " | scl=" + this.scl.x.toFixed(2) +
-               " (" + sumber + ", s=" + s.toFixed(1) + ")");
-    }
+  tick: function () {
+    if (!this.found) return;
+    this.placeCard();
+    this.sendPose();
   }
 });
 
-// ================= MUAT UNITY =================
+// ================= MUAT UNITY (hanya kalau USE_UNITY = true) =================
 function loadUnity() {
   var canvas = document.getElementById("unity-canvas");
   setStatus("Unity: mencari file... " + VERSI);
@@ -197,16 +222,6 @@ function loadUnity() {
       setStatus("Unity: siap " + VERSI, "#6ee7b7");
       var p = POTIONS.find(function (x) { return x.id === selectedId; });
       if (p) u.SendMessage("ARBridge", "SetColor", p.color);
-
-      // Mode tes 1: paksa orb muncul di depan kamera tanpa tracking
-      if (DEBUG === "1") {
-        setTimeout(function () {
-          u.SendMessage("ARBridge", "SetFov", "60");
-          u.SendMessage("ARBridge", "SetPose", "0,0,-3,0,0,0,1");
-          u.SendMessage("ARBridge", "SetVisible", "1");
-          setDebug("MODE TES 1: orb dipaksa tampil");
-        }, 1500);
-      }
     }).catch(function (err) {
       setStatus("Unity ERROR: " + err, "#fca5a5");
       console.warn("Unity gagal dimuat:", err);
@@ -220,4 +235,6 @@ function loadUnity() {
   document.body.appendChild(s);
 }
 
-window.addEventListener("load", loadUnity);
+if (USE_UNITY) {
+  window.addEventListener("load", loadUnity);
+}
