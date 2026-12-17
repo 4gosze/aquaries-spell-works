@@ -3,7 +3,9 @@ var UNITY_FOLDER = "unity/";
 var UNITY_NAME = "aquaries-spell-works";
 // ====================================================
 
-var selectedId = new URLSearchParams(location.search).get("potion");
+var params = new URLSearchParams(location.search);
+var selectedId = params.get("potion");
+var DEBUG = params.get("debug"); // "1" = orb dipaksa tampil, "2" = tampilkan angka pose
 
 function getHud() { return document.getElementById("hud"); }
 function getHint() { return document.getElementById("hint"); }
@@ -21,6 +23,20 @@ function setStatus(text, color) {
   }
   statusEl.style.color = color || "#fff";
   statusEl.textContent = text;
+}
+
+// ---------- Label debug (pojok kiri bawah) ----------
+var dbgEl = null;
+function setDebug(text) {
+  if (!dbgEl) {
+    dbgEl = document.createElement("div");
+    dbgEl.style.cssText =
+      "position:fixed;bottom:50px;left:12px;z-index:30;padding:6px 10px;" +
+      "border-radius:8px;background:rgba(0,0,0,.7);color:#fde68a;" +
+      "font:12px system-ui,sans-serif;pointer-events:none;";
+    document.body.appendChild(dbgEl);
+  }
+  dbgEl.textContent = text;
 }
 
 function sendUnity(method, value) {
@@ -78,7 +94,7 @@ AFRAME.registerComponent("asw-target", {
       this.found = false;
       this.unityShown = false;
       hideHud();
-      sendUnity("SetVisible", "0");
+      if (DEBUG !== "1") sendUnity("SetVisible", "0");
     }.bind(this));
   },
 
@@ -99,7 +115,8 @@ AFRAME.registerComponent("asw-target", {
     y = Math.max(8, Math.min(y - hud.offsetHeight / 2, window.innerHeight - hud.offsetHeight - 8));
     hud.style.transform = "translate(" + x + "px, " + y + "px)";
 
-    // Kirim ke Unity (kalau Unity sudah termuat)
+    // Mode tes 1: orb dipaksa tampil, tracking tidak dikirim ke Unity
+    if (DEBUG === "1") return;
     if (!window.aswUnity) return;
 
     // Kirim perintah "tampilkan" sampai Unity benar-benar menerimanya
@@ -119,6 +136,12 @@ AFRAME.registerComponent("asw-target", {
       this.pos.x, this.pos.y, this.pos.z,
       this.quat.x, this.quat.y, this.quat.z, this.quat.w
     ].map(f).join(","));
+
+    // Mode tes 2: tampilkan angka pose
+    if (DEBUG === "2") {
+      setDebug("pos x=" + this.pos.x.toFixed(2) + " y=" + this.pos.y.toFixed(2) +
+               " z=" + this.pos.z.toFixed(2) + " | fov=" + fov.toFixed(1));
+    }
   }
 });
 
@@ -149,6 +172,16 @@ function loadUnity() {
       setStatus("Unity: siap", "#6ee7b7");
       var p = POTIONS.find(function (x) { return x.id === selectedId; });
       if (p) u.SendMessage("ARBridge", "SetColor", p.color);
+
+      // Mode tes 1: paksa orb muncul di depan kamera tanpa tracking
+      if (DEBUG === "1") {
+        setTimeout(function () {
+          u.SendMessage("ARBridge", "SetFov", "60");
+          u.SendMessage("ARBridge", "SetPose", "0,0,-3,0,0,0,1");
+          u.SendMessage("ARBridge", "SetVisible", "1");
+          setDebug("MODE TES 1: orb dipaksa tampil");
+        }, 1500);
+      }
     }).catch(function (err) {
       setStatus("Unity ERROR: " + err, "#fca5a5");
       console.warn("Unity gagal dimuat:", err);
