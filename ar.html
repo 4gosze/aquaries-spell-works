@@ -7,72 +7,27 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
 
 <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
-<script src="potions.js?v=7"></script>
-<script src="ar.js?v=7"></script>
+<script src="potions.js?v=8"></script>
+<script src="ar.js?v=8"></script>
 
 <style>
   body { margin: 0; overflow: hidden; }
 
-  /* ===== Kartu info bergaya perkamen ===== */
-  #hud {
-    --c: #3b82f6;
-    position: fixed; left: 0; top: 0; width: 220px; box-sizing: border-box;
-    display: none; z-index: 10; padding: 14px 14px 12px;
-    color: #3a2a1a;
-    font-family: "IM Fell English", Georgia, serif;
-    background:
-      radial-gradient(circle at 10% 90%, rgba(110, 60, 25, .28) 0 3px, transparent 4px),
-      radial-gradient(circle at 88% 12%, rgba(110, 60, 25, .22) 0 2px, transparent 3px),
-      radial-gradient(circle at 70% 85%, rgba(110, 60, 25, .18) 0 2px, transparent 3px),
-      radial-gradient(ellipse at 50% 50%, #f0e3be 0%, #e5d2a3 70%, #d4bc86 100%);
-    border-radius: 6px;
-    box-shadow: inset 0 0 0 2px rgba(90, 60, 30, .5), 0 6px 18px rgba(0, 0, 0, .5);
-    pointer-events: none;
-  }
-  #hud .frame {
-    width: 80px; height: 80px; margin: 0 auto 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 42px; overflow: hidden;
-    border: 3px solid #6b4a2b; border-radius: 6px;
-    background: #dcc896;
-    background: color-mix(in srgb, var(--c) 22%, #dcc896);
-    box-shadow: inset 0 0 8px rgba(0, 0, 0, .25);
-  }
-  #hud .frame img { width: 100%; height: 100%; object-fit: cover; }
-  #hud h2 {
-    margin: 0 0 4px; text-align: center; font-size: 22px; font-weight: normal;
-    font-family: "IM Fell English SC", Georgia, serif; letter-spacing: .5px;
-  }
-  #hud p { margin: 0 0 6px; }
-  #hud .habitat { font-size: 13px; text-align: center; font-style: italic; }
-  #hud .desc { font-size: 13px; line-height: 1.3; }
-  #hud .warn {
-    display: flex; align-items: center; gap: 8px;
-    margin-top: 8px; padding-top: 8px;
-    border-top: 1px dashed #6b4a2b;
-    font-size: 12px; line-height: 1.25;
-  }
-  #hud .skull { font-size: 30px; line-height: 1; }
-
   #back {
     position: fixed; top: 12px; left: 12px; z-index: 20;
     padding: 8px 12px; border-radius: 6px;
-    background: rgba(40, 28, 16, .75); color: #f0e3be;
+    background: rgba(18, 14, 26, .8); color: #d9cfb4;
+    border: 1px solid #6e5530;
     text-decoration: none; font: 14px "IM Fell English", Georgia, serif;
   }
   #hint {
     position: fixed; bottom: 20px; width: 100%; text-align: center;
-    z-index: 10; color: #f0e3be; font: 16px "IM Fell English", Georgia, serif;
+    z-index: 10; color: #d9cfb4; font: 16px "IM Fell English", Georgia, serif;
     text-shadow: 0 0 4px #000, 0 0 8px #000;
-  }
-  #unity-canvas {
-    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-    z-index: 5; pointer-events: none; background: transparent;
-    mix-blend-mode: screen;
   }
 </style>
 </head>
@@ -80,8 +35,6 @@
 <body>
 <a id="back" href="index.html">Pilih potion</a>
 <div id="hint">Arahkan kamera ke sticker di potion</div>
-<div id="hud"></div>
-<canvas id="unity-canvas"></canvas>
 
 <a-scene
   mindar-image="imageTargetSrc: ./targets/targets.mind; uiScanning: no;"
