@@ -2,7 +2,7 @@
 var USE_UNITY = false;            // true = nyalakan lagi layer Unity (objek 3D)
 var UNITY_FOLDER = "unity/";
 var UNITY_NAME = "aquaries-spell-works";
-var VERSI = "v6";
+var VERSI = "v7";
 
 var CARD_GAP = 0.15;      // jarak kartu dari tepi sticker (1 = selebar sticker)
 var CARD_REF_PX = 170;    // lebar sticker di layar saat kartu berukuran normal
@@ -59,12 +59,17 @@ function showCard(index) {
       '<p class="desc">' + p.desc + '</p>' +
       '<div class="warn"><span class="skull">\u2620</span><span>' + p.warning + '</span></div>';
   }
+
+  // Sembunyikan dulu sampai posisinya valid (supaya tidak muncul di pojok)
+  hud.style.visibility = "hidden";
   hud.style.display = "block";
   getHint().style.display = "none";
 }
 
 function hideCard() {
-  getHud().style.display = "none";
+  var hud = getHud();
+  hud.style.display = "none";
+  hud.style.visibility = "hidden";
   getHint().style.display = "block";
 }
 
@@ -127,9 +132,13 @@ AFRAME.registerComponent("asw-target", {
     var R = this.edge(0.5 + CARD_GAP);
     var L = this.edge(-0.5 - CARD_GAP);
 
+    // Lewati frame yang posisinya belum valid
+    if (!isFinite(R.x) || !isFinite(R.y) || !isFinite(L.x) || !isFinite(L.y)) return;
+
     // Ukuran sticker di layar -> skala kartu
     var stickerPx = Math.sqrt(Math.pow(R.x - L.x, 2) + Math.pow(R.y - L.y, 2)) / (1 + 2 * CARD_GAP);
     var k = Math.max(CARD_MIN, Math.min(CARD_MAX, stickerPx / CARD_REF_PX));
+    if (!isFinite(k)) return;
 
     // Kanan botol; pindah ke kiri kalau tidak muat di kanan
     var side = "right";
@@ -141,9 +150,10 @@ AFRAME.registerComponent("asw-target", {
 
     var yc = Math.max(H * k / 2 + 8, Math.min(anchor.y, window.innerHeight - H * k / 2 - 8));
     var y = yc - H / 2;
+    if (!isFinite(x) || !isFinite(y)) return;
 
     // Haluskan gerakan supaya tidak bergetar
-    if (this.first) {
+    if (this.first || !isFinite(this.sx) || !isFinite(this.sy) || !isFinite(this.sk)) {
       this.sx = x; this.sy = y; this.sk = k;
       this.first = false;
     } else {
@@ -156,6 +166,7 @@ AFRAME.registerComponent("asw-target", {
     hud.style.transformOrigin = (side === "right") ? "left center" : "right center";
     hud.style.transform =
       "translate(" + this.sx.toFixed(1) + "px," + this.sy.toFixed(1) + "px) scale(" + this.sk.toFixed(3) + ")";
+    hud.style.visibility = "visible";
   },
 
   sendPose: function () {
